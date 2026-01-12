@@ -1,0 +1,260 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { Heart, Utensils, Moon, Sun, Play, Trophy, RotateCcw } from 'lucide-react';
+
+const App = () => {
+  // State Utama
+  const [pet, setPet] = useState({
+    name: "Momo",
+    hunger: 80,
+    energy: 100,
+    happiness: 90,
+    level: 1,
+    exp: 0
+  });
+
+  const [gameState, setGameState] = useState('home'); // home, game, sleeping
+  const [message, setMessage] = useState("Halo! Aku lapar...");
+  const [score, setScore] = useState(0);
+  const [isAnimate, setIsAnimate] = useState(false);
+
+  // Penurunan status otomatis (Tick System)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (gameState !== 'sleeping') {
+        setPet(prev => ({
+          ...prev,
+          hunger: Math.max(0, prev.hunger - 2),
+          energy: Math.max(0, prev.energy - 1),
+          happiness: Math.max(0, prev.happiness - 1.5)
+        }));
+      } else {
+        // Mode Tidur: Isi energi
+        setPet(prev => ({
+          ...prev,
+          energy: Math.min(100, prev.energy + 5),
+          hunger: Math.max(0, prev.hunger - 0.5)
+        }));
+      }
+    }, 3000);
+
+    return () => clearInterval(timer);
+  }, [gameState]);
+
+  // Logika Pesan dan Ekspresi
+  useEffect(() => {
+    if (pet.hunger < 30) setMessage("Aku sangat lapar! Tolong beri makan 🍎");
+    else if (pet.energy < 20) setMessage("Hoam... aku sangat mengantuk 💤");
+    else if (pet.happiness < 30) setMessage("Aku bosan, ayo main! 🎾");
+    else setMessage("Aku senang sekali bersamamu! ✨");
+  }, [pet.hunger, pet.energy, pet.happiness]);
+
+  // Aksi Feed
+  const feedPet = () => {
+    if (gameState === 'sleeping') return;
+    setPet(prev => ({
+      ...prev,
+      hunger: Math.min(100, prev.hunger + 20),
+      exp: prev.exp + 5
+    }));
+    triggerAnimation();
+  };
+
+  // Aksi Sleep
+  const toggleSleep = () => {
+    setGameState(prev => prev === 'sleeping' ? 'home' : 'sleeping');
+  };
+
+  // Minigame: Catch the Heart
+  const startMiniGame = () => {
+    setGameState('game');
+    setScore(0);
+  };
+
+  const catchHeart = () => {
+    setScore(s => s + 1);
+    setPet(prev => ({
+      ...prev,
+      happiness: Math.min(100, prev.happiness + 5),
+      exp: prev.exp + 2
+    }));
+  };
+
+  const triggerAnimation = () => {
+    setIsAnimate(true);
+    setTimeout(() => setIsAnimate(false), 500);
+  };
+
+  // Level Up Logic
+  useEffect(() => {
+    if (pet.exp >= 100) {
+      setPet(prev => ({
+        ...prev,
+        level: prev.level + 1,
+        exp: 0
+      }));
+      setMessage("Hore! Aku naik level! 🎉");
+    }
+  }, [pet.exp]);
+
+  // Komponen Visual Pet
+  const PetVisual = () => {
+    const isSad = pet.hunger < 20 || pet.happiness < 20;
+    const isSleeping = gameState === 'sleeping';
+    
+    return (
+      <div className={`relative transition-all duration-300 ${isAnimate ? 'scale-110' : 'scale-100'}`}>
+        <svg viewBox="0 0 200 200" className="w-48 h-48 drop-shadow-xl">
+          {/* Tubuh */}
+          <circle cx="100" cy="110" r="70" fill={isSleeping ? "#94a3b8" : "#f472b6"} />
+          
+          {/* Mata */}
+          {isSleeping ? (
+            <>
+              <path d="M70 100 Q80 90 90 100" stroke="#1e293b" strokeWidth="4" fill="none" />
+              <path d="M110 100 Q120 90 130 100" stroke="#1e293b" strokeWidth="4" fill="none" />
+            </>
+          ) : (
+            <>
+              <circle cx="75" cy="100" r={isSad ? "4" : "8"} fill="#1e293b" />
+              <circle cx="125" cy="100" r={isSad ? "4" : "8"} fill="#1e293b" />
+            </>
+          )}
+
+          {/* Mulut */}
+          {isSad ? (
+            <path d="M85 135 Q100 125 115 135" stroke="#1e293b" strokeWidth="4" fill="none" />
+          ) : (
+            <path d="M85 130 Q100 145 115 130" stroke="#1e293b" strokeWidth="4" fill="none" />
+          )}
+
+          {/* Pipi */}
+          {!isSleeping && (
+            <>
+              <circle cx="60" cy="115" r="10" fill="#fb923c" fillOpacity="0.3" />
+              <circle cx="140" cy="115" r="10" fill="#fb923c" fillOpacity="0.3" />
+            </>
+          )}
+        </svg>
+        {isSleeping && <span className="absolute top-0 right-0 text-3xl animate-bounce">Zzz...</span>}
+      </div>
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-pink-50 flex flex-col items-center justify-center p-4 font-sans text-slate-800">
+      <div className="bg-white rounded-[3rem] shadow-2xl w-full max-w-md overflow-hidden border-8 border-white">
+        
+        {/* Header - Status Bar */}
+        <div className="bg-pink-100 p-6 flex flex-col gap-3">
+          <div className="flex justify-between items-center mb-2">
+            <h1 className="text-2xl font-black text-pink-600 tracking-tight">{pet.name} <span className="text-sm bg-pink-200 px-2 py-1 rounded-full">Lv. {pet.level}</span></h1>
+            <div className="flex gap-1">
+              <div className="w-16 h-3 bg-white rounded-full overflow-hidden border border-pink-200">
+                <div className="h-full bg-pink-400 transition-all duration-500" style={{width: `${pet.exp}%`}}></div>
+              </div>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-3 gap-4">
+            <StatusIcon icon={<Utensils size={16}/>} value={pet.hunger} color="bg-orange-400" label="Lapar" />
+            <StatusIcon icon={<Moon size={16}/>} value={pet.energy} color="bg-indigo-400" label="Energi" />
+            <StatusIcon icon={<Heart size={16}/>} value={pet.happiness} color="bg-red-400" label="Senang" />
+          </div>
+        </div>
+
+        {/* Play Area */}
+        <div className="relative h-80 flex flex-col items-center justify-center bg-gradient-to-b from-pink-50 to-white overflow-hidden">
+          {gameState === 'game' ? (
+            <div className="flex flex-col items-center w-full h-full justify-center p-4">
+              <div className="absolute top-4 right-4 text-xl font-bold text-pink-500 flex items-center gap-1">
+                <Trophy size={20} /> {score}
+              </div>
+              <button 
+                onClick={catchHeart}
+                className="animate-bounce p-4 bg-red-100 rounded-full hover:bg-red-200 transition-colors"
+              >
+                <Heart fill="currentColor" className="text-red-500" size={48} />
+              </button>
+              <p className="mt-4 font-medium text-slate-500">Klik hati untuk bermain!</p>
+              <button 
+                onClick={() => setGameState('home')}
+                className="mt-4 text-sm font-bold text-pink-600 hover:underline"
+              >
+                Selesai Bermain
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="mb-4 px-6 py-2 bg-white rounded-full shadow-sm border border-pink-100 text-center text-sm font-medium animate-pulse">
+                {message}
+              </div>
+              <PetVisual />
+            </>
+          )}
+        </div>
+
+        {/* Footer - Actions */}
+        <div className="p-8 bg-white grid grid-cols-3 gap-4">
+          <ActionButton 
+            onClick={feedPet} 
+            disabled={gameState !== 'home'} 
+            color="bg-orange-500" 
+            icon={<Utensils />} 
+            label="Makan"
+          />
+          <ActionButton 
+            onClick={toggleSleep} 
+            color={gameState === 'sleeping' ? "bg-yellow-500" : "bg-indigo-500"} 
+            icon={gameState === 'sleeping' ? <Sun /> : <Moon />} 
+            label={gameState === 'sleeping' ? "Bangun" : "Tidur"}
+          />
+          <ActionButton 
+            onClick={startMiniGame} 
+            disabled={gameState !== 'home' || pet.energy < 10} 
+            color="bg-red-500" 
+            icon={<Play />} 
+            label="Main"
+          />
+        </div>
+
+        {/* Reset State (Hidden Fun) */}
+        <button 
+          onClick={() => setPet({name: "Momo", hunger: 80, energy: 100, happiness: 90, level: 1, exp: 0})}
+          className="w-full py-2 bg-slate-50 text-[10px] text-slate-300 hover:text-slate-500 transition-colors flex items-center justify-center gap-1"
+        >
+          <RotateCcw size={10} /> Reset Game
+        </button>
+      </div>
+    </div>
+  );
+};
+
+// Sub-components
+const StatusIcon = ({ icon, value, color, label }) => (
+  <div className="flex flex-col gap-1">
+    <div className="flex items-center gap-1 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+      {icon} {label}
+    </div>
+    <div className="w-full h-2 bg-white rounded-full overflow-hidden border border-slate-100">
+      <div 
+        className={`h-full ${color} transition-all duration-500`} 
+        style={{ width: `${value}%` }}
+      ></div>
+    </div>
+  </div>
+);
+
+const ActionButton = ({ onClick, disabled, color, icon, label }) => (
+  <button
+    onClick={onClick}
+    disabled={disabled}
+    className={`flex flex-col items-center justify-center gap-2 p-4 rounded-3xl transition-all active:scale-90 ${
+      disabled ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : `${color} text-white shadow-lg hover:brightness-110`
+    }`}
+  >
+    {icon}
+    <span className="text-xs font-bold uppercase tracking-tight">{label}</span>
+  </button>
+);
+
+export default App;
